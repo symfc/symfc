@@ -188,6 +188,32 @@ def test_api_si_111_fc4_step(
     np.testing.assert_allclose(fc4_ref, fc4, atol=1e-6)
 
 
+@pytest.mark.parametrize("orders", [[3], [4], [3, 4]])
+def test_api_si_111_penalty_changes_fc(
+    ph3_si_111_fc3: tuple[SymfcAtoms, np.ndarray, np.ndarray],
+    orders: list[int],
+):
+    """Test that penalty is used by the solvers without fc2.
+
+    With penalty=1e-10, the force constants of every order change by more
+    than 0.1 % from those without penalty for this dataset.  When penalty is
+    not passed to the solver, they do not change.
+
+    """
+    supercell, displacements, forces = ph3_si_111_fc3
+    symfc = Symfc(supercell)
+    symfc.displacements = displacements
+    symfc.forces = forces
+    symfc.compute_basis_set(orders=orders)
+    symfc.solve(orders=orders)
+    fcs_ref = {order: symfc.force_constants[order].copy() for order in orders}
+    symfc.solve(orders=orders, penalty=1e-10)
+    for order in orders:
+        fc = symfc.force_constants[order]
+        fc_ref = fcs_ref[order]
+        assert np.linalg.norm(fc - fc_ref) / np.linalg.norm(fc_ref) > 1e-3
+
+
 def test_api_estimate_basis_size_NaCl_222(
     cell_nacl_222: SymfcAtoms,
 ):
