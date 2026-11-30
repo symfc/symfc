@@ -2,6 +2,20 @@
 
 # Change Log
 
+## Nov-30-2026: Version 1.9.0
+
+- Drop support for Python 3.10. symfc requires Python 3.11 or later.
+- Add the `penalty` parameter to `Symfc.run`, `Symfc.solve` and
+  `Symfc.solve_dense` for ridge regression. With `penalty`, the normal
+  equation is solved with X^T X + penalty * I instead of X^T X. It works
+  with the dense solvers of FC2, FC3, FC4 and their combinations.
+  `NotImplementedError` is raised when it is combined with the sparse solver
+  or with the gradient-based solver.
+- Raise `scipy.linalg.LinAlgError` when the matrix X^T X of the normal
+  equation is not positive definite, i.e., when the displacement-force
+  dataset does not determine all coefficients of the basis set. Before, a
+  wrong solution was returned without warning.
+
 ## Nov-06-2026: Version 1.8.0
 
 - Add the `symprec` parameter to the `Symfc` class and to the basis set classes.
