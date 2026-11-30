@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import scipy.linalg
 from numpy.typing import NDArray
 from scipy.linalg.lapack import get_lapack_funcs
 from scipy.sparse import csr_array
@@ -11,11 +12,36 @@ from scipy.sparse import csr_array
 def solve_linear_equation(
     A: NDArray, b: NDArray, penalty: float | None = None
 ) -> NDArray:
-    """Solve linear equation using lapack in scipy.
+    """Solve A x = b for a symmetric positive-definite A by Cholesky.
 
-    numpy and scipy implementations
-    x = np.linalg.solve(A, b)
-    x = scipy.linalg.solve(A, b, check_finite=False, assume_a='pos')
+    A is the matrix X.T @ X of a normal equation and b is X.T @ y.  The
+    equation is solved with LAPACK posv from scipy, which is equivalent to
+    scipy.linalg.solve(A, b, assume_a='pos').
+
+    When X.T @ X is singular, some coefficients are not determined by the
+    data.  Cholesky then fails, and posv returns b unchanged instead of a
+    solution.  This function raises an error in that case.
+
+    Parameters
+    ----------
+    A : ndarray
+        Symmetric matrix, shape (n, n).  With penalty, penalty is added to
+        its diagonal during the solve and subtracted afterwards, also when
+        an error is raised.
+    b : ndarray
+        Right-hand side, shape (n,) or (n, m).
+    penalty : float, optional
+        Solve (A + penalty * I) x = b instead (ridge regression).
+
+    Returns
+    -------
+    ndarray
+        Solution x, with the shape of b.
+
+    Raises
+    ------
+    scipy.linalg.LinAlgError
+        If A (+ penalty * I) is not positive definite.
 
     """
     if penalty is not None:
@@ -24,12 +50,24 @@ def solve_linear_equation(
         idx = np.arange(A.shape[0])
         A[idx, idx] += penalty
 
-    (posv,) = get_lapack_funcs(("posv",), (A, b))
-    _, x, _ = posv(A, b, lower=False, overwrite_a=False, overwrite_b=False)
+    try:
+        (posv,) = get_lapack_funcs(("posv",), (A, b))
+        _, x, info = posv(A, b, lower=False, overwrite_a=False, overwrite_b=False)
+    finally:
+        if penalty is not None:
+            A[idx, idx] -= penalty
 
-    if penalty is not None:
-        idx = np.arange(A.shape[0])
-        A[idx, idx] -= penalty
+    if info > 0:
+        raise scipy.linalg.LinAlgError(
+            "The least-squares fit of the force constants failed, because the "
+            f"matrix X^T X of the normal equation is not positive definite "
+            f"(LAPACK posv info={info}).  The displacement-force dataset does "
+            "not determine all coefficients of the basis set.  Add supercells "
+            "with displacements to the dataset, or solve with a positive "
+            "penalty (ridge regression)."
+        )
+    if info < 0:
+        raise ValueError(f"Argument {-info} of LAPACK posv has an illegal value.")
 
     return x
 
