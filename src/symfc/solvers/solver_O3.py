@@ -85,6 +85,7 @@ class FCSolverO3(FCSolverBase):
             atomic_decompr_idx_fc3,
             batch_size=batch_size,
             use_mkl=self._use_mkl,
+            penalty=penalty,
             verbose=self._log_level > 0,
         )
         return self
